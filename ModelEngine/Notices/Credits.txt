@@ -1,0 +1,14 @@
+Manga line extraction
+    Chengze Li, Xueting Liu, and Tien-Tsin Wong.
+    Deep Extraction of Manga Structural Lines, ACM TOG (SIGGRAPH 2017).
+    PyTorch release by Miaomiao Li (MIT).
+    https://github.com/ljsabc/MangaLineExtraction_PyTorch
+
+ONNX conversion of the Erika model by 5atoya, distributed under MIT.
+    https://huggingface.co/5atoya/asciiartme-models
+    The packaged manga.onnx is manga_line.onnx from that release.
+    SHA-256 d486432cada895821b1153a92a64f2ffe9f21bf97e46a8c1c1bdb301de1da20f
+
+Microsoft ONNX Runtime 1.24.1 and supporting .NET assemblies.
+    See the corresponding license and third-party notices in this folder.
+    https://github.com/microsoft/onnxruntime
