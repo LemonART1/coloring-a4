@@ -10,7 +10,9 @@ namespace ColoringA4
         private static readonly Color Stage = Color.FromArgb(18, 20, 26);
         private static readonly Color StageEdge = Color.FromArgb(45, 49, 60);
         private static readonly Color PaperBorder = Color.FromArgb(202, 205, 212);
-        private static readonly Color PaperCaption = Color.FromArgb(76, 84, 100);
+        private static readonly Color BlankPaper = Color.FromArgb(32, 35, 43);
+        private static readonly Color BlankBorder = Color.FromArgb(70, 76, 94);
+        private static readonly Color PaperCaption = Color.FromArgb(150, 158, 175);
         private static readonly Color DropCaption = Color.FromArgb(185, 192, 206);
         private readonly bool showPaper;
         private Bitmap artwork;
@@ -53,7 +55,9 @@ namespace ColoringA4
                 int longEdge = (int)ArtworkLayout.LongSideMillimeters;
                 var paperSize = landscape ? new Size(longEdge, shortEdge) : new Size(shortEdge, longEdge);
                 RectangleF paper = ArtworkLayout.Fit(paperSize, area);
-                DrawSheet(graphics, paper, scale);
+                // A blank white sheet glares in the dark window, so it stays dim
+                // until there is a picture on it.
+                DrawSheet(graphics, paper, scale, artwork == null);
                 area = ArtworkLayout.PaperArea(paper, landscape);
             }
 
@@ -67,7 +71,7 @@ namespace ColoringA4
             graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
             RectangleF picture = ArtworkLayout.Fit(artwork.Size, area);
             if (!showPaper)
-                DrawSheet(graphics, picture, scale);
+                DrawSheet(graphics, picture, scale, false);
             graphics.DrawImage(artwork, picture);
         }
 
@@ -84,20 +88,21 @@ namespace ColoringA4
             }
         }
 
-        private static void DrawSheet(Graphics graphics, RectangleF sheet, float scale)
+        private static void DrawSheet(Graphics graphics, RectangleF sheet, float scale, bool blank)
         {
             RectangleF shadow = sheet;
             shadow.Inflate(scale, 0);
             shadow.Offset(1 * scale, 3 * scale);
             using (var softShadow = new SolidBrush(Color.FromArgb(55, Color.Black)))
             using (var innerShadow = new SolidBrush(Color.FromArgb(60, Color.Black)))
-            using (var outline = new Pen(PaperBorder))
+            using (var outline = new Pen(blank ? BlankBorder : PaperBorder))
+            using (var paper = new SolidBrush(blank ? BlankPaper : Color.White))
             {
                 graphics.FillRectangle(softShadow, shadow);
                 shadow = sheet;
                 shadow.Offset(scale, 2 * scale);
                 graphics.FillRectangle(innerShadow, shadow);
-                graphics.FillRectangle(Brushes.White, sheet);
+                graphics.FillRectangle(paper, sheet);
                 graphics.DrawRectangle(outline, sheet.X, sheet.Y, sheet.Width, sheet.Height);
             }
         }
