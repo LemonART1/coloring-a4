@@ -6,6 +6,12 @@ Desktop app for Windows that turns any picture into a printable A4 coloring page
 
 ![Окно программы](docs/screenshot.png)
 
+## Скачать
+
+**[ColoringA4 для Windows 10/11, 64-бит](https://github.com/LemonART1/coloring-a4/releases/latest)**: распакуйте архив и запустите `ColoringA4.exe`. Нейросетевой режим уже внутри, ничего ставить не нужно.
+
+Программа не подписана, поэтому Windows может предупредить о неизвестном издателе: «Подробнее», затем «Выполнить в любом случае». Если режим «Чистый лайнарт» выдаёт ошибку, установите [Microsoft Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
 ## Что умеет
 
 - Открывает PNG и JPG, принимает перетаскивание и вставку из буфера (Ctrl+V).
