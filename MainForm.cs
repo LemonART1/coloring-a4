@@ -25,12 +25,26 @@ namespace ColoringA4
         private readonly ChoiceButtons mode;
         private readonly NeuralContours neural = new NeuralContours();
         private readonly bool hasNeural = NeuralContours.IsAvailable;
-        private readonly ChoiceButtons orientation = new ChoiceButtons("Ориентация листа А4", false, "Книжная", "Альбомная");
-        private readonly ValueSlider detail = new ValueSlider("Детализация", 0, 100, 55);
-        private readonly ValueSlider thickness = new ValueSlider("Толщина", 1, 5, 1);
+        private readonly ChoiceButtons orientation = new ChoiceButtons("orientation", false, Strings.Get("portrait"), Strings.Get("landscape"));
+        private readonly ValueSlider detail = new ValueSlider("detail", 0, 100, 55);
+        private readonly ValueSlider thickness = new ValueSlider("thickness", 1, 5, 1);
         private readonly Label status = new Label();
         private readonly Button save;
         private readonly Button print;
+        private EditorButton openButton;
+        private EditorButton pasteButton;
+        private EditorButton langEnButton;
+        private EditorButton langRuButton;
+        private Label titleLabel;
+        private Label settingsTitleLabel;
+        private Label processingLabel;
+        private Label sheetLabel;
+        private Label detailHeadingLabel;
+        private Label thicknessHeadingLabel;
+        private Label originalHeadingLabel;
+        private Label pageHeadingLabel;
+        private string statusKey = "margins10";
+        private object[] statusArgs = new object[0];
         private readonly Timer debounce = new Timer { Interval = 160 };
         private Bitmap original;
         private Bitmap coloring;
@@ -43,7 +57,7 @@ namespace ColoringA4
         internal MainForm(string initialPath)
         {
             SuspendLayout();
-            Text = "Раскраски А4";
+            Text = Strings.Get("app_title");
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -52,22 +66,29 @@ namespace ColoringA4
             ForeColor = Ink;
             ClientSize = new Size(1120, 720);
             MinimumSize = new Size(900, 570);
-            mode = hasNeural
-                ? new ChoiceButtons("Режим", true, "Чистый лайнарт", "Мягкие тени", "Чёткий рисунок")
-                : new ChoiceButtons("Режим", true, "Мягкие тени", "Чёткий рисунок");
+            mode = new ChoiceButtons("mode", true, ModeCaptions(hasNeural));
 
-            var open = new EditorButton("Открыть картинку", false) { Width = 162 };
+            var open = new EditorButton(Strings.Get("open_image"), false) { Width = 162 };
             open.AccessibleDescription = "Ctrl+O";
             open.Click += delegate { Browse(); };
+            openButton = open;
 
-            var paste = new EditorButton("Вставить", false) { Width = 100 };
+            var paste = new EditorButton(Strings.Get("paste"), false) { Width = 100 };
             paste.AccessibleDescription = "Ctrl+V";
             paste.Click += delegate { PasteImage(); };
+            pasteButton = paste;
 
-            save = new EditorButton("Сохранить", true) { Width = 142 };
+            langEnButton = new EditorButton("EN", false) { Width = 46 };
+            langEnButton.IsSelected = Strings.Current == UiLanguage.English;
+            langEnButton.Click += delegate { SwitchLanguage(UiLanguage.English); };
+            langRuButton = new EditorButton("RU", false) { Width = 46 };
+            langRuButton.IsSelected = Strings.Current == UiLanguage.Russian;
+            langRuButton.Click += delegate { SwitchLanguage(UiLanguage.Russian); };
+
+            save = new EditorButton(Strings.Get("save"), true) { Width = 142 };
             save.AccessibleDescription = "Ctrl+S";
             save.Click += delegate { SaveArtwork(); };
-            print = new EditorButton("Печать…", false) { Width = 92 };
+            print = new EditorButton(Strings.Get("print"), false) { Width = 92 };
             print.AccessibleDescription = "Ctrl+P";
             print.Click += delegate { PrintColoring(); };
             SetReady(false);
@@ -83,8 +104,8 @@ namespace ColoringA4
             workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             workspace.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 224));
-            workspace.Controls.Add(PreviewPane("Оригинал", originalPreview), 0, 0);
-            workspace.Controls.Add(PreviewPane("Раскраска", pagePreview), 1, 0);
+            workspace.Controls.Add(PreviewPane(Strings.Get("original"), originalPreview), 0, 0);
+            workspace.Controls.Add(PreviewPane(Strings.Get("coloring"), pagePreview), 1, 0);
             workspace.Controls.Add(BuildSettings(), 2, 0);
             root.Controls.Add(workspace, 0, 1);
             root.Controls.Add(BuildFooter(), 0, 2);
@@ -109,20 +130,98 @@ namespace ColoringA4
 
         private bool Landscape { get { return orientation.SelectedIndex == 1; } }
 
-        private static Control BuildToolbar(Button paste, Button open)
+        private static string[] ModeCaptions(bool neural)
         {
-            var toolbar = Grid(3, 1);
+            return neural
+                ? new[] { Strings.Get("mode_neural"), Strings.Get("mode_soft"), Strings.Get("mode_crisp") }
+                : new[] { Strings.Get("mode_soft"), Strings.Get("mode_crisp") };
+        }
+
+        private void SwitchLanguage(UiLanguage lang)
+        {
+            if (Strings.Current == lang)
+                return;
+            Strings.SetLanguage(lang);
+            Text = Strings.Get("app_title");
+            if (titleLabel != null) titleLabel.Text = Strings.Get("app_title");
+            if (openButton != null) openButton.Text = Strings.Get("open_image");
+            if (pasteButton != null) pasteButton.Text = Strings.Get("paste");
+            save.Text = Strings.Get("save");
+            print.Text = Strings.Get("print");
+            if (langEnButton != null) { langEnButton.IsSelected = lang == UiLanguage.English; langEnButton.Invalidate(); }
+            if (langRuButton != null) { langRuButton.IsSelected = lang == UiLanguage.Russian; langRuButton.Invalidate(); }
+            mode.RefreshCaptions("mode", ModeCaptions(hasNeural));
+            orientation.RefreshCaptions("orientation", new[] { Strings.Get("portrait"), Strings.Get("landscape") });
+            detail.RefreshLabel();
+            thickness.RefreshLabel();
+            if (settingsTitleLabel != null) settingsTitleLabel.Text = Strings.Get("settings");
+            if (processingLabel != null) processingLabel.Text = Strings.Get("processing");
+            if (sheetLabel != null) sheetLabel.Text = Strings.Get("sheet_a4");
+            if (detailHeadingLabel != null) detailHeadingLabel.Text = Strings.Get("detail");
+            if (thicknessHeadingLabel != null) thicknessHeadingLabel.Text = Strings.Get("thickness");
+            if (originalHeadingLabel != null) originalHeadingLabel.Text = Strings.Get("original");
+            if (pageHeadingLabel != null) pageHeadingLabel.Text = Strings.Get("coloring");
+            originalPreview.RefreshTexts();
+            pagePreview.RefreshTexts();
+            RenderStatus();
+        }
+
+        private void SetStatus(string key, params object[] args)
+        {
+            statusKey = key;
+            statusArgs = args ?? new object[0];
+            RenderStatus();
+        }
+
+        private void RenderStatus()
+        {
+            switch (statusKey)
+            {
+                case "clipboard_empty":
+                    status.Text = Strings.Get("clipboard_empty");
+                    break;
+                case "building_neural":
+                    status.Text = Strings.Get("building_neural");
+                    break;
+                case "building":
+                    status.Text = Strings.Get("building");
+                    break;
+                case "ready":
+                    status.Text = (filename ?? "") + (alreadyLineArt ? "  ·  " + Strings.Get("ready_lines") : "") + "  ·  " + Strings.Get("margins10");
+                    break;
+                case "saved":
+                    status.Text = Strings.Format("saved", statusArgs);
+                    break;
+                case "failed":
+                    status.Text = Strings.Get("err_build");
+                    break;
+                default:
+                    status.Text = Strings.Get("margins10");
+                    break;
+            }
+        }
+
+        private Control BuildToolbar(Button paste, Button open)
+        {
+            var toolbar = Grid(5, 1);
             toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            var title = Caption("Раскраски А4", Ink);
+            toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var title = Caption(Strings.Get("app_title"), Ink);
             title.Font = new Font("Segoe UI Semibold", 17);
+            titleLabel = title;
             paste.Anchor = AnchorStyles.Right;
             paste.Margin = new Padding(0, 0, 8, 0);
             open.Anchor = AnchorStyles.Right;
+            if (langEnButton != null) { langEnButton.Anchor = AnchorStyles.Right; langEnButton.Margin = new Padding(0, 0, 6, 0); }
+            if (langRuButton != null) { langRuButton.Anchor = AnchorStyles.Right; langRuButton.Margin = new Padding(0, 0, 12, 0); }
             toolbar.Controls.Add(title, 0, 0);
-            toolbar.Controls.Add(paste, 1, 0);
-            toolbar.Controls.Add(open, 2, 0);
+            toolbar.Controls.Add(langEnButton, 1, 0);
+            toolbar.Controls.Add(langRuButton, 2, 0);
+            toolbar.Controls.Add(paste, 3, 0);
+            toolbar.Controls.Add(open, 4, 0);
             return toolbar;
         }
 
@@ -135,18 +234,21 @@ namespace ColoringA4
                 panel.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
             panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            var title = Caption("Настройки", Ink);
+            var title = Caption(Strings.Get("settings"), Ink);
             title.Font = new Font("Segoe UI Semibold", 12);
+            settingsTitleLabel = title;
             panel.Controls.Add(title, 0, 0);
-            panel.Controls.Add(Caption("Обработка", Muted), 0, 1);
+            processingLabel = Caption(Strings.Get("processing"), Muted);
+            panel.Controls.Add(processingLabel, 0, 1);
             panel.Controls.Add(mode, 0, 2);
-            panel.Controls.Add(SliderHeader("Детализация", detail), 0, 3);
+            panel.Controls.Add(SliderHeader("detail", detail), 0, 3);
             panel.Controls.Add(detail, 0, 4);
-            panel.Controls.Add(SliderHeader("Толщина линий", thickness), 0, 5);
+            panel.Controls.Add(SliderHeader("thickness", thickness), 0, 5);
             panel.Controls.Add(thickness, 0, 6);
             var divider = new Panel { Dock = DockStyle.Fill, BackColor = Border, Margin = new Padding(0, 10, 0, 10) };
             panel.Controls.Add(divider, 0, 7);
-            panel.Controls.Add(Caption("Лист А4", Muted), 0, 8);
+            sheetLabel = Caption(Strings.Get("sheet_a4"), Muted);
+            panel.Controls.Add(sheetLabel, 0, 8);
             panel.Controls.Add(orientation, 0, 9);
             return panel;
         }
@@ -164,14 +266,14 @@ namespace ColoringA4
             status.ForeColor = Muted;
             status.Margin = new Padding(0, 0, 12, 0);
             status.AutoEllipsis = true;
-            status.Text = "Поля 10 мм";
+            SetStatus("margins10");
             footer.Controls.Add(status, 0, 0);
             footer.Controls.Add(print, 1, 0);
             footer.Controls.Add(save, 2, 0);
             return footer;
         }
 
-        private static Control SliderHeader(string heading, ValueSlider slider)
+        private Control SliderHeader(string headingKey, ValueSlider slider)
         {
             var labels = Grid(2, 1);
             labels.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -179,12 +281,15 @@ namespace ColoringA4
             var value = Caption(slider.Value.ToString(), Ink);
             value.TextAlign = ContentAlignment.MiddleRight;
             slider.ValueChanged += delegate { value.Text = slider.Value.ToString(); };
-            labels.Controls.Add(Caption(heading, Muted), 0, 0);
+            var heading = Caption(Strings.Get(headingKey), Muted);
+            if (slider == detail) detailHeadingLabel = heading;
+            else if (slider == thickness) thicknessHeadingLabel = heading;
+            labels.Controls.Add(heading, 0, 0);
             labels.Controls.Add(value, 1, 0);
             return labels;
         }
 
-        private static Control PreviewPane(string heading, ArtworkPreview preview)
+        private Control PreviewPane(string heading, ArtworkPreview preview)
         {
             var panel = Grid(1, 2);
             panel.BackColor = PanelFill;
@@ -192,6 +297,8 @@ namespace ColoringA4
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 37));
             panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             var label = Caption(heading, Ink);
+            if (preview == originalPreview) originalHeadingLabel = label;
+            else pageHeadingLabel = label;
             label.Font = new Font("Segoe UI Semibold", 11);
             label.Padding = new Padding(11, 0, 0, 0);
             panel.Controls.Add(label, 0, 0);
@@ -240,9 +347,12 @@ namespace ColoringA4
             internal int SelectedIndex { get; private set; }
             internal event EventHandler Changed;
 
+            private string labelKey;
+
             internal ChoiceButtons(string label, bool stacked, params string[] captions)
             {
-                AccessibleName = label;
+                labelKey = label;
+                AccessibleName = Strings.Get(label);
                 RowCount = stacked ? captions.Length : 1;
                 ColumnCount = stacked ? 1 : captions.Length;
                 Dock = DockStyle.Fill;
@@ -255,7 +365,7 @@ namespace ColoringA4
                     else
                         ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / buttons.Length));
                     var button = new EditorButton(captions[index], false);
-                    button.AccessibleName = label + ": " + captions[index];
+                    button.AccessibleName = Strings.Get(label) + ": " + captions[index];
                     button.Dock = DockStyle.Fill;
                     button.Margin = index == 0
                         ? stacked ? new Padding(0, 0, 0, 5) : new Padding(0, 0, 4, 0)
@@ -268,6 +378,19 @@ namespace ColoringA4
                 SelectChoice(0, false);
             }
 
+            internal void RefreshCaptions(string label, string[] captions)
+            {
+                labelKey = label;
+                AccessibleName = Strings.Get(label);
+                for (int i = 0; i < buttons.Length && i < captions.Length; i++)
+                {
+                    buttons[i].Text = captions[i];
+                    buttons[i].AccessibleName = Strings.Get(label) + ": " + captions[i];
+                    buttons[i].Invalidate();
+                }
+                SelectChoice(SelectedIndex, false);
+            }
+
             private void SelectChoice(int index, bool notify)
             {
                 if (notify && SelectedIndex == index)
@@ -276,7 +399,7 @@ namespace ColoringA4
                 for (int i = 0; i < buttons.Length; i++)
                 {
                     buttons[i].IsSelected = i == index;
-                    buttons[i].AccessibleDescription = i == index ? "Выбрано" : "";
+                    buttons[i].AccessibleDescription = i == index ? Strings.Get("selected") : "";
                     buttons[i].Invalidate();
                 }
                 if (notify && Changed != null)
@@ -369,6 +492,7 @@ namespace ColoringA4
             private readonly int minimum;
             private readonly int maximum;
             private int value;
+            private string labelKey;
             internal event EventHandler ValueChanged;
 
             internal ValueSlider(string label, int minimum, int maximum, int value)
@@ -376,7 +500,8 @@ namespace ColoringA4
                 this.minimum = minimum;
                 this.maximum = maximum;
                 this.value = value;
-                AccessibleName = label;
+                labelKey = label;
+                AccessibleName = Strings.Get(label);
                 AccessibleRole = AccessibleRole.Slider;
                 Dock = DockStyle.Fill;
                 Margin = Padding.Empty;
@@ -384,6 +509,11 @@ namespace ColoringA4
                 Cursor = Cursors.Hand;
                 SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            }
+
+            internal void RefreshLabel()
+            {
+                AccessibleName = Strings.Get(labelKey);
             }
 
             internal int Value
@@ -557,7 +687,7 @@ namespace ColoringA4
         {
             using (var picker = new OpenFileDialog
             {
-                Title = "Открыть картинку", Filter = "Картинки PNG и JPG|*.png;*.jpg;*.jpeg",
+                Title = Strings.Get("open_title"), Filter = Strings.Get("open_filter"),
                 RestoreDirectory = true
             })
             {
@@ -574,7 +704,7 @@ namespace ColoringA4
             }
             catch (Exception error)
             {
-                ShowError("Не удалось открыть картинку.", error);
+                ShowError(Strings.Get("err_open"), error);
             }
         }
 
@@ -590,14 +720,14 @@ namespace ColoringA4
                 Bitmap next = ImageInput.FromClipboard();
                 if (next == null)
                 {
-                    status.Text = "В буфере обмена нет картинки.";
+                    SetStatus("clipboard_empty");
                     return;
                 }
-                ShowSource(next, "Раскраска");
+                ShowSource(next, Strings.Get("pasted_name"));
             }
             catch (Exception error)
             {
-                ShowError("Не удалось вставить картинку.", error);
+                ShowError(Strings.Get("err_paste"), error);
             }
         }
 
@@ -632,8 +762,7 @@ namespace ColoringA4
             if (conversion != null)
                 conversion.Cancel();
             SetReady(false);
-            status.Text = !alreadyLineArt && hasNeural && mode.SelectedIndex == 0
-                ? "Строю лайнарт на компьютере…" : "Готовлю контуры…";
+            SetStatus(!alreadyLineArt && hasNeural && mode.SelectedIndex == 0 ? "building_neural" : "building");
             debounce.Stop();
             debounce.Start();
         }
@@ -683,7 +812,7 @@ namespace ColoringA4
                     return;
                 }
                 ReplaceColoring(processed);
-                status.Text = filename + (preserveLines ? "  ·  Готовые контуры" : "") + "  ·  Поля 10 мм";
+                SetStatus("ready");
                 SetReady(true);
             }
             catch (OperationCanceledException)
@@ -693,8 +822,8 @@ namespace ColoringA4
             {
                 if (!closing && !job.IsCancellationRequested)
                 {
-                    status.Text = "Не удалось построить контуры.";
-                    ShowError("Не удалось построить контуры.", error);
+                    SetStatus("failed");
+                    ShowError(Strings.Get("err_build"), error);
                 }
             }
             finally
@@ -723,9 +852,9 @@ namespace ColoringA4
         {
             using (var picker = new SaveFileDialog
             {
-                Title = "Сохранить раскраску на листе А4",
-                Filter = "PDF (*.pdf)|*.pdf|PNG, 300 dpi (*.png)|*.png", DefaultExt = "pdf",
-                FileName = filename + "-А4", RestoreDirectory = true
+                Title = Strings.Get("save_title"),
+                Filter = Strings.Get("save_filter"), DefaultExt = "pdf",
+                FileName = filename + "-A4", RestoreDirectory = true
             })
             {
                 if (picker.ShowDialog(this) != DialogResult.OK)
@@ -736,11 +865,11 @@ namespace ColoringA4
                         A4Png.Save(coloring, picker.FileName, Landscape);
                     else
                         A4Pdf.Save(coloring, picker.FileName, Landscape);
-                    status.Text = "Сохранено  •  " + Path.GetFileName(picker.FileName);
+                    SetStatus("saved", Path.GetFileName(picker.FileName));
                 }
                 catch (Exception error)
                 {
-                    ShowError("Не удалось сохранить файл.", error);
+                    ShowError(Strings.Get("err_save"), error);
                 }
             }
         }
@@ -753,7 +882,7 @@ namespace ColoringA4
             }
             catch (Exception error)
             {
-                ShowError("Не удалось начать печать. Раскраску можно сохранить как PDF.", error);
+                ShowError(Strings.Get("err_print"), error);
             }
         }
 

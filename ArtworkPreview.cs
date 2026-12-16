@@ -24,7 +24,7 @@ namespace ColoringA4
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Color.FromArgb(32, 35, 43);
-            AccessibleName = showPaper ? "Предпросмотр раскраски на листе А4" : "Оригинал изображения";
+            AccessibleName = Strings.Get(showPaper ? "preview_coloring_name" : "preview_original_name");
             AccessibleRole = AccessibleRole.Graphic;
             Dock = DockStyle.Fill;
             Margin = Padding.Empty;
@@ -34,6 +34,12 @@ namespace ColoringA4
         {
             artwork = image;
             landscape = useLandscape;
+            Invalidate();
+        }
+
+        internal void RefreshTexts()
+        {
+            AccessibleName = Strings.Get(showPaper ? "preview_coloring_name" : "preview_original_name");
             Invalidate();
         }
 
@@ -136,7 +142,7 @@ namespace ColoringA4
 
         private void DrawCaption(Graphics graphics, RectangleF area)
         {
-            string message = showPaper ? "Здесь появится раскраска" : "Перетащи сюда PNG или JPG";
+            string message = Strings.Get(showPaper ? "caption_coloring" : "caption_original");
             TextRenderer.DrawText(graphics, message, Font, Rectangle.Round(area), showPaper ? PaperCaption : DropCaption,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }

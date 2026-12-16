@@ -70,12 +70,11 @@ namespace ColoringA4
                         {
                             token.ThrowIfCancellationRequested();
                             if (elapsed.Elapsed.TotalSeconds >= 90)
-                                throw new InvalidOperationException("Локальная модель заняла слишком много времени.");
+                                throw new InvalidOperationException(Strings.Get("err_neural_timeout"));
                         }
                         token.ThrowIfCancellationRequested();
                         if (process.ExitCode != 0 || !File.Exists(output))
-                            throw new InvalidOperationException(
-                                "Локальная модель не обработала картинку. Можно выбрать другой режим.");
+                            throw new InvalidOperationException(Strings.Get("err_neural_failed"));
                         return ImageInput.Open(output);
                     }
                     finally

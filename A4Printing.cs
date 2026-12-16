@@ -20,7 +20,7 @@ namespace ColoringA4
             using (var document = new PrintDocument())
             using (var dialog = new PrintDialog { Document = document, UseEXDialog = true })
             {
-                document.DocumentName = filename + " - А4";
+                document.DocumentName = filename + " - A4";
                 document.DefaultPageSettings.Landscape = landscape;
                 PaperSize initialPaper = FindA4(document.PrinterSettings);
                 if (initialPaper != null)
@@ -30,7 +30,7 @@ namespace ColoringA4
 
                 PaperSize paper = FindA4(document.PrinterSettings);
                 if (paper == null)
-                    throw new InvalidOperationException("У выбранного принтера нет формата бумаги А4.");
+                    throw new InvalidOperationException(Strings.Get("err_no_a4"));
                 document.DefaultPageSettings.PaperSize = paper;
                 document.DefaultPageSettings.Landscape = landscape;
                 document.PrintPage += delegate(object sender, PrintPageEventArgs args)
@@ -65,7 +65,7 @@ namespace ColoringA4
             RectangleF available = RectangleF.Intersect(
                 ArtworkLayout.PaperArea(args.PageBounds, landscape), printable);
             if (available.Width <= 0 || available.Height <= 0)
-                throw new InvalidOperationException("Принтер вернул недопустимую область печати.");
+                throw new InvalidOperationException(Strings.Get("err_bad_print_area"));
 
             graphics.TranslateTransform(-origin.X, -origin.Y);
             graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
